@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.python-version
+
+# Cocotb / Verilator simulation
+sim/sim_build/
+sim/results.xml
+**/sim_build/
+**/results.xml
+*.vcd
+*.fst
+*.ghw
+dump.vcd
+cocotb.log
+transcript
+work/
+*.wlf
+
+# Synthesis / FPGA (common tool junk)
+*.jou
+*.log
+*.str
+*.xpr
+*.runs/
+*.cache/
+*.hw/
+*.ip_user_files/
+*.sim/
+*.srcs/.Xil/
+.Xil/
+vivado*
+*.bit
+*.bin
+*.mcs
+*.ltx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

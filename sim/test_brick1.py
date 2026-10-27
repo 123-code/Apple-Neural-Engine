@@ -23,6 +23,10 @@ async def test_brick1_randomized(dut):
     for i in range(16):
         dut.lut[i].value = lut_array[i]
 
+    # Downstream always ready so the 1-cycle pipe never stalls
+    dut.ready_out.value = 1
+    dut.sparse_mask_in.value = 1
+
     print("Running 10,000 randomized bit-exact tests...")
 
     # 3. The Verification Loop
@@ -58,6 +62,7 @@ async def test_brick1_randomized(dut):
         await FallingEdge(dut.clk)  # let the flop outputs settle before sampling
         
         # C. Read the hardware wires coming out the other side
+        assert int(dut.valid_out.value) == 1, "valid_out should be high after accepting a beat"
         actual_x = int(dut.x_out.value)
         actual_w = int(dut.w_out.value)
         

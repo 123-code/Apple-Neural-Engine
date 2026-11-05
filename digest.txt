@@ -1,0 +1,603 @@
+Directory structure:
+└── ane/
+    ├── oracle/
+    │   ├── b1_unpack_oracle.py
+    │   └── fp16_utils.py
+    ├── rtl/
+    │   └── core/
+    │       ├── ane_fp16_adder.sv
+    │       ├── ane_fp16_multiplier.sv
+    │       ├── ane_fp16_unpack.sv
+    │       ├── mac_engine.sv
+    │       └── mac_engine_half.sv
+    └── sim/
+        ├── Makefile
+        ├── test_brick1.py
+        └── test_mac.py
+
+================================================
+FILE: oracle/b1_unpack_oracle.py
+================================================
+# oracle/b1_unpack_oracle.py
+from oracle.fp16_utils import float_to_fp16_bits, fp16_bits_to_float, unpack_fp16
+
+# Weight format modes
+FMT_FP16     = 0
+FMT_INT4_LUT = 1
+FMT_SPARSE   = 2
+
+FP16_POS_ZERO = 0x0000
+FP16_POS_INF  = 0x7C00
+
+def clean_fp16_input(bits: int, op_is_mac: int) -> int:
+    """
+    Implements Chapter 3.6 Input Boundary Rules:
+      1. Any NaN (exp == 0x1F and frac != 0) is coerced to +Infinity (0x7C00).
+      2. Any Denormal (exp == 0x00 and frac != 0) is flushed to +0.0 (0x0000)
+         when op_is_mac == 1, but preserved bit-exact when op_is_mac == 0.
+    """
+    _, exp, frac = unpack_fp16(bits)
+
+    if exp == 0x1F and frac != 0:
+        return FP16_POS_INF          # Rule 1: NaN -> +Inf (0x7C00)
+    if exp == 0x00 and frac != 0 and op_is_mac == 1:
+        return FP16_POS_ZERO         # Rule 2: MAC flushes denormals to +0.0
+    return bits & 0xFFFF             # Otherwise preserve bit-for-bit
+
+
+def ane_unpack_stage0(
+    x_bits: int,
+    w_fp16_bits: int,
+    w_nibble: int,
+    sparse_mask_bit: int,
+    weight_fmt: int,
+    op_is_mac: int,
+    lut_bits: list[int],
+) -> tuple[int, int]:
+    """
+    Golden behavioral model of Brick 1 (Stage 0).
+    Returns (x_out_bits, w_out_bits) after 1 clock cycle.
+    """
+    # 1. Unzip the weight according to weight_fmt (Ch. 7.2 & 25.2)
+    if weight_fmt == FMT_FP16:
+        raw_w = w_fp16_bits & 0xFFFF
+    elif weight_fmt == FMT_INT4_LUT:
+        raw_w = lut_bits[w_nibble & 0xF] & 0xFFFF
+    elif weight_fmt == FMT_SPARSE:
+        raw_w = (w_fp16_bits & 0xFFFF) if (sparse_mask_bit & 1) else FP16_POS_ZERO
+    else:
+        raw_w = FP16_POS_ZERO
+
+    # 2. Apply input boundary NaN/Denormal rules to both activation and weight
+    x_out = clean_fp16_input(x_bits, op_is_mac)
+    w_out = clean_fp16_input(raw_w, op_is_mac)
+    return x_out, w_out
+
+
+if __name__ == "__main__":
+    # Self-test using the exact examples from Chapters 3.6 and 7.2!
+    lut = [float_to_fp16_bits(0.0), float_to_fp16_bits(1.0)] + [0]*14
+
+    print("=== Brick 1 Golden Oracle Self-Test ===")
+    # Test 1: NaN coercion (0x7E00 is quiet NaN -> must become 0x7C00 = +Inf)
+    x_out, _ = ane_unpack_stage0(0x7E00, 0x3C00, 0, 1, FMT_FP16, 1, lut)
+    print(f"1. NaN (0x7E00)       -> 0x{x_out:04X} ({fp16_bits_to_float(x_out)}) [Expected: 0x7C00 (+inf)]")
+
+    # Test 2: Denormal 2^-24 (0x0001) in MAC vs Elementwise path (Ch. 3.6 p. 17)
+    x_mac, _ = ane_unpack_stage0(0x0001, 0x3C00, 0, 1, FMT_FP16, op_is_mac=1, lut_bits=lut)
+    x_ew,  _ = ane_unpack_stage0(0x0001, 0x3C00, 0, 1, FMT_FP16, op_is_mac=0, lut_bits=lut)
+    print(f"2. Denorm 2^-24 MAC   -> 0x{x_mac:04X} [Expected: 0x0000 (flushed)]")
+    print(f"   Denorm 2^-24 EW    -> 0x{x_ew:04X} [Expected: 0x0001 (preserved!)]")
+
+    # Test 3: Ch. 7.2 (p. 42) int4 LUT packed bytes 0x01 and 0x10 -> nibbles [1, 0, 0, 1]
+    packed_bytes = [0x01, 0x10]
+    nibbles = [b & 0xF for b in packed_bytes] + [(b >> 4) & 0xF for b in packed_bytes]
+    # Note: byte 0x01 has low nibble 1, high nibble 0; byte 0x10 has low nibble 0, high nibble 1
+    nibbles_ordered = [0x01 & 0xF, (0x01 >> 4) & 0xF, 0x10 & 0xF, (0x10 >> 4) & 0xF]
+    unzipped = [fp16_bits_to_float(ane_unpack_stage0(0x3C00, 0, n, 1, FMT_INT4_LUT, 1, lut)[1]) for n in nibbles_ordered]
+    print(f"3. int4 LUT 0x01,0x10 -> {unzipped} [Expected: [1.0, 0.0, 0.0, 1.0]]")
+
+
+================================================
+FILE: oracle/fp16_utils.py
+================================================
+# oracle/fp16_utils.py
+import numpy as np
+
+def float_to_fp16_bits(val: float) -> int:
+    """Convert a Python float into its raw 16-bit IEEE-754 fp16 integer (0x0000..0xFFFF)."""
+    return int(np.float16(val).view(np.uint16))
+
+def fp16_bits_to_float(bits: int) -> float:
+    """Convert a raw 16-bit integer (0x0000..0xFFFF) back into a Python float."""
+    return float(np.uint16(bits & 0xFFFF).view(np.float16))
+
+def unpack_fp16(bits: int) -> tuple[int, int, int]:
+    """Slice a 16-bit fp16 word into (sign_1b, exp_5b, frac_10b)."""
+    sign = (bits >> 15) & 0x1
+    exp  = (bits >> 10) & 0x1F
+    frac = bits & 0x3FF
+    return sign, exp, frac
+    
+
+
+================================================
+FILE: rtl/core/ane_fp16_adder.sv
+================================================
+module ane_fp16_adder(
+    input  logic [15:0] a_in,
+    input  logic [15:0] b_in,
+    output logic [15:0] add_result
+);
+
+
+    logic sign_a = a_in[15];
+    logic [4:0]  exp_a  = a_in[14:10];
+    logic [9:0]  frac_a = a_in[9:0];
+    
+    logic        sign_b = b_in[15];
+    logic [4:0]  exp_b  = b_in[14:10];
+    logic [9:0]  frac_b = b_in[9:0];
+    logic [4:0] exp_larger; 
+    logic [4:0] exp_diff;   
+    logic       a_is_larger; 
+
+    always_comb begin
+
+        if (exp_a > exp_b) begin
+            a_is_larger = 1'b1;
+
+            exp_larger  = exp_a;
+
+            exp_diff    = exp_a - exp_b;
+            
+        end else begin
+            a_is_larger = 1'b0;
+            
+        
+            exp_larger  = exp_b;
+
+            exp_diff    = exp_b - exp_a;
+            
+        end
+    end
+// Phase 2: Fraction Alignment
+    logic [10:0] frac_a_full;
+    logic [10:0] frac_b_full;
+    logic [10:0] aligned_frac_a;
+    logic [10:0] aligned_frac_b;
+
+    assign frac_a_full = {1'b1, frac_a};
+    assign frac_b_full = {1'b1, frac_b};
+
+    always_comb begin
+        if (a_is_larger == 1'b1) begin
+            // A is larger, so A stays put. B gets shifted right by exp_diff.
+            aligned_frac_a = frac_a_full;
+            aligned_frac_b = frac_b_full >> exp_diff;
+        end else begin
+            // B is larger (or equal), so B stays put. A gets shifted right by exp_diff.
+            aligned_frac_a = frac_a_full >> exp_diff;
+            aligned_frac_b = frac_b_full;
+        end
+    end
+
+
+// Phase 3: The Math
+    logic [11:0] math_result;
+    logic        final_sign;
+
+    always_comb begin
+
+        if (sign_a == sign_b) begin
+       
+            math_result = aligned_frac_a + aligned_frac_b;
+            final_sign  = sign_a; 
+            
+        end else begin
+
+            if (a_is_larger == 1'b1) begin
+                math_result = aligned_frac_a - aligned_frac_b;
+                final_sign  = sign_a; 
+            end else begin
+                math_result = aligned_frac_b - aligned_frac_a;
+                final_sign  = sign_b;
+            end
+        end
+    end
+
+
+
+    logic [4:0] final_exp;
+    logic [9:0] final_frac;
+
+    always_comb begin
+        if (math_result[11] == 1'b1) begin
+         
+            final_exp  = exp_larger + 1;
+            final_frac = math_result [10:1];
+        end else begin
+        
+            final_exp  = exp_larger;
+            final_frac = math_result[9:0];
+        end
+    end
+    
+    assign add_result = {final_sign, final_exp, final_frac};
+
+endmodule
+
+
+================================================
+FILE: rtl/core/ane_fp16_multiplier.sv
+================================================
+module ane_fp16_multiplier (
+    input  logic [15:0] a_in,
+    input  logic [15:0] b_in,
+
+    // The raw, un-normalized outputs
+    output logic        sign_out,
+    output logic [5:0]  exp_out,
+    output logic [21:0] frac_out,
+    output logic[11:0] frac_1_out,
+    output logic [11:0] frac_2_out
+);
+
+
+    assign sign_out = a_in[15] ^ b_in[15];
+
+
+    assign exp_out = a_in[14:10] + b_in[14:10];
+    assign frac_out = {1'b1,a_in[9:0]} * {1'b1,b_in[9:0]};
+
+
+
+logic [5:0] normalized_exp;
+logic [9:0] normalized_frac;
+
+
+always_comb begin
+
+        if (frac_out[21] == 1'b1) begin
+
+            normalized_exp = exp_out + 1;
+
+            
+            normalized_frac =  frac_out[20:11];
+        end else begin
+
+            normalized_exp  = exp_out;
+            normalized_frac = frac_out[19:10];
+        end
+        
+end
+assign z_out = {sign_out,normalized_exp[4:0],normalized_frac}
+
+endmodule
+
+
+================================================
+FILE: rtl/core/ane_fp16_unpack.sv
+================================================
+module ane_fp16_unpack (
+    input  logic        clk,
+    input  logic        rst_n,
+
+    // Upstream handshake & data (From Memory/DMA)
+    input  logic        valid_in,
+    output logic        ready_in,
+    input  logic [15:0] x_in,
+    input  logic [15:0] w_fp16_in,
+    input  logic [3:0]  w_nibble_in,
+    input  logic        sparse_mask_in,
+    input  logic [1:0]  weight_fmt,      
+    input  logic        op_is_mac,      
+    input  logic [15:0] lut [0:15],      
+
+
+    output logic        valid_out,
+    input  logic        ready_out,
+    output logic [15:0] x_out,
+    output logic [15:0] w_out
+);
+
+
+    logic [15:0] raw_w;
+    logic [15:0] x_clean;
+    logic [15:0] w_clean;
+
+    always_comb begin
+        unique case(weight_fmt)
+        0: raw_w = w_fp16_in;
+        1: raw_w = lut[w_nibble_in];
+        2: raw_w = sparse_mask_in ? w_fp16_in : 16'h0000;
+        default: raw_w = 16'h0000;
+        endcase
+    end
+
+
+    function automatic logic [15:0] clean_fp16(input logic [15:0] val, input logic mac_mode);
+
+
+        if (val[14:10] === 5'b11111 && val[9:0] != 0) return 16'h7C00;
+        if (val[14:10] === 5'b00000 && val[9:0] != 0 && mac_mode) return 16'h0000;
+        return val;
+    endfunction
+
+
+    always_comb begin
+        x_clean = clean_fp16(x_in, op_is_mac);
+        w_clean = clean_fp16(raw_w, op_is_mac);
+    end
+
+
+    assign ready_in = ready_out || !valid_out;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+
+            valid_out <= 1'b0;
+        end else begin
+
+
+if(ready_in)begin
+            x_out <= x_clean;
+            w_out <= w_clean;
+            valid_out <= valid_in;
+end
+        end
+    end
+endmodule
+
+
+================================================
+FILE: rtl/core/mac_engine.sv
+================================================
+module mac_engine (
+    input  logic        clk,
+    input  logic        rst_n,
+    
+   
+    input  logic [31:0] s_axis_tdata,
+    input  logic        s_axis_tvalid,
+    output logic        s_axis_tready,
+
+
+    output logic [15:0] mac_result,
+    output logic        mac_valid
+);
+
+   
+    logic [15:0] clean_x, clean_w;
+    logic        clean_valid;
+    logic [15:0] mult_result;
+    logic [15:0] add_result;
+    
+    // The Running Total Register (16 D-Flip-Flops)
+    logic [15:0] accumulator;
+
+    // --------------------------------------------------------------------
+    // BRICK 1 & 2: THE MULTIPLICATION DATAPATH
+    // --------------------------------------------------------------------
+    ane_fp16_unpack u_unpacker (
+        .clk(clk), .rst_n(rst_n),
+        .tdata(s_axis_tdata), .tvalid(s_axis_tvalid), .tready(s_axis_tready),
+        .x_out(clean_x), .w_out(clean_w), .valid_out(clean_valid)
+    );
+
+    ane_fp16_multiplier u_multiplier (
+        .a_in(clean_x), .b_in(clean_w),
+        .z_out(mult_result)
+    );
+
+    ane_fp16_adder u_adder (
+      
+        .a_in(mult_result),
+        .b_in(accumulator),
+        
+        
+        .add_result( add_result )
+    );
+
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+
+            accumulator <= 16'h0000;
+        end else if (clean_valid == 1'b1) begin
+
+            accumulator <= add_result;
+        end
+    end
+
+    assign mac_result = accumulator;
+    assign mac_valid  = clean_valid;
+
+endmodule
+
+
+================================================
+FILE: rtl/core/mac_engine_half.sv
+================================================
+module mac_engine_half (
+    input  logic        clk,
+    input  logic        rst_n,
+    
+
+    input  logic [31:0] s_axis_tdata,
+    input  logic        s_axis_tvalid,
+    output logic        s_axis_tready,
+
+  
+    output logic [15:0] mult_result,
+    output logic        mult_valid
+);
+
+
+    logic [15:0] clean_x;
+    logic [15:0] clean_w;
+    logic        clean_valid;
+
+
+    ane_fp16_unpack u_unpacker (
+        .clk(clk),
+        .rst_n(rst_n),
+        .tdata(s_axis_tdata),
+        .tvalid(s_axis_tvalid),
+        .tready(s_axis_tready),
+        
+      
+        .x_out(clean_x),
+        .w_out(clean_w),
+        .valid_out(clean_valid)
+    );
+
+
+    ane_fp16_multiplier u_multiplier (
+    
+        .a_in( clean_x ),
+        .b_in( clean_w ),
+        
+        
+        .z_out( mult_result )
+    );
+
+    assign mult_valid = clean_valid;
+
+endmodule
+
+
+================================================
+FILE: sim/Makefile
+================================================
+SIM ?= verilator
+TOPLEVEL_LANG = verilog
+
+VERILOG_SOURCES = $(PWD)/../rtl/core/ane_fp16_unpack.sv
+COCOTB_TOPLEVEL = ane_fp16_unpack
+COCOTB_TEST_MODULES = test_brick1
+
+# cocotb 2.x ignores WAVES for verilator; this writes dump.fst
+EXTRA_ARGS += --trace-fst --trace-structs
+SIM_ARGS += --trace
+
+# so `from oracle...` resolves
+export PYTHONPATH := $(PWD)/..:$(PYTHONPATH)
+
+include $(shell cocotb-config --makefiles)/Makefile.sim
+
+waves:
+	gtkwave dump.fst &
+
+
+
+================================================
+FILE: sim/test_brick1.py
+================================================
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import RisingEdge, FallingEdge
+import random
+
+# Import your Golden Oracle
+from oracle.b1_unpack_oracle import ane_unpack_stage0, FMT_INT4_LUT, FMT_FP16
+
+@cocotb.test()
+async def test_brick1_randomized(dut):
+    """Test Brick 1 SystemVerilog against the Python Oracle using 10,000 random inputs."""
+    
+    # 1. Start the hardware clock (100 MHz / 10ns period)
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    
+    # 2. Reset the hardware
+    dut.rst_n.value = 0
+    await RisingEdge(dut.clk)
+    dut.rst_n.value = 1
+    
+    # Initialize the hardware 16-entry Palette (LUT) with some random 16-bit numbers
+    lut_array = [random.randint(0, 0xFFFF) for _ in range(16)]
+    for i in range(16):
+        dut.lut[i].value = lut_array[i]
+
+    # Downstream always ready so the 1-cycle pipe never stalls
+    dut.ready_out.value = 1
+    dut.sparse_mask_in.value = 1
+
+    print("Running 10,000 randomized bit-exact tests...")
+
+    # 3. The Verification Loop
+    for _ in range(10000):
+        # Generate random inputs
+        x_rand       = random.randint(0, 0xFFFF) # Random 16-bit fp16
+        w_fp16_rand  = random.randint(0, 0xFFFF) # Random 16-bit fp16
+        w_nibble     = random.randint(0, 15)     # Random 4-bit key
+        op_is_mac    = random.choice([0, 1])     # MAC or Elementwise?
+        weight_fmt   = random.choice([FMT_FP16, FMT_INT4_LUT])
+        
+        # A. Ask the Python Oracle what the answer SHOULD be
+        expected_x, expected_w = ane_unpack_stage0(
+            x_bits=x_rand, 
+            w_fp16_bits=w_fp16_rand, 
+            w_nibble=w_nibble, 
+            sparse_mask_bit=1, 
+            weight_fmt=weight_fmt, 
+            op_is_mac=op_is_mac, 
+            lut_bits=lut_array
+        )
+        
+        # B. Feed the exact same inputs into the Verilog hardware pins
+        dut.x_in.value        = x_rand
+        dut.w_fp16_in.value   = w_fp16_rand
+        dut.w_nibble_in.value = w_nibble
+        dut.weight_fmt.value  = weight_fmt
+        dut.op_is_mac.value   = op_is_mac
+        dut.valid_in.value    = 1
+        
+        # Tick the clock exactly once (since Brick 1 is a 1-clock-cycle stage)
+        await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)  # let the flop outputs settle before sampling
+        
+        # C. Read the hardware wires coming out the other side
+        assert int(dut.valid_out.value) == 1, "valid_out should be high after accepting a beat"
+        actual_x = int(dut.x_out.value)
+        actual_w = int(dut.w_out.value)
+        
+        # D. The Ultimate Test: Do they match?
+        assert actual_x == expected_x, f"X Mismatch! In:{hex(x_rand)} | Oracle:{hex(expected_x)} | Hardware:{hex(actual_x)}"
+        assert actual_w == expected_w, f"W Mismatch! In:{hex(w_nibble)} | Oracle:{hex(expected_w)} | Hardware:{hex(actual_w)}"
+
+    print("SUCCESS: Hardware perfectly matches the Golden Oracle for 10,000 edge cases!")
+
+
+================================================
+FILE: sim/test_mac.py
+================================================
+import cocotb
+import numpy as np
+
+@cocotb.test()
+async def run_randomized_fuzz(dut):
+    """Feed 10,000 random FP16 numbers into the hardware and compare against NumPy."""
+    
+    for i in range(10000):
+        # 1. Generate two random 16-bit binary strings
+        rand_a = generate_random_16_bits()
+        rand_b = generate_random_16_bits()
+        
+        # 2. Feed them into YOUR physical silicon (the DUT - Device Under Test)
+        dut.a_in.value = rand_a
+        dut.b_in.value = rand_b
+        await Timer(1, units="ns") # Wait for electricity to flow through your gates
+        
+        # 3. Ask the Oracle (NumPy) what the answer SHOULD be
+        # (We convert the raw binary to a Python float16, multiply, and convert back to binary)
+        float_a = binary_to_np_float16(rand_a)
+        float_b = binary_to_np_float16(rand_b)
+        oracle_answer = float_a * float_b 
+        oracle_binary = np_float16_to_binary(oracle_answer)
+        
+        # 4. Compare your silicon against the Oracle
+        silicon_answer = dut.z_out.value
+        
+        assert silicon_answer == oracle_binary, f"BUG! Silicon: {silicon_answer}, Oracle: {oracle_binary}"
+

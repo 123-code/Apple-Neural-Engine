@@ -1,4 +1,17 @@
-// Phase 1: Exponent Comparison
+module ane_fp16_adder(
+    input  logic [15:0] a_in,
+    input  logic [15:0] b_in,
+    output logic [15:0] add_result
+);
+
+
+    logic sign_a = a_in[15];
+    logic [4:0]  exp_a  = a_in[14:10];
+    logic [9:0]  frac_a = a_in[9:0];
+    
+    logic        sign_b = b_in[15];
+    logic [4:0]  exp_b  = b_in[14:10];
+    logic [9:0]  frac_b = b_in[9:0];
     logic [4:0] exp_larger; 
     logic [4:0] exp_diff;   
     logic       a_is_larger; 
@@ -16,7 +29,7 @@
             a_is_larger = 1'b0;
             
         
-            exp_larger  = exp_b
+            exp_larger  = exp_b;
 
             exp_diff    = exp_b - exp_a;
             
@@ -49,23 +62,41 @@
     logic        final_sign;
 
     always_comb begin
-        // Check if the signs are the same
+
         if (sign_a == sign_b) begin
-            // 1. The signs match, so we add the fractions
-            math_result = // YOUR CODE HERE
-            
-            // 2. The final sign is just the sign of either input
+       
+            math_result = aligned_frac_a + aligned_frac_b;
             final_sign  = sign_a; 
             
         end else begin
-            // The signs are different, so we must subtract.
-            // Remember: we always subtract the smaller from the larger to avoid negative binary!
+
             if (a_is_larger == 1'b1) begin
-                math_result = // YOUR CODE HERE
-                final_sign  = sign_a; // The larger magnitude dictates the final sign
+                math_result = aligned_frac_a - aligned_frac_b;
+                final_sign  = sign_a; 
             end else begin
-                math_result = // YOUR CODE HERE
+                math_result = aligned_frac_b - aligned_frac_a;
                 final_sign  = sign_b;
             end
         end
     end
+
+
+
+    logic [4:0] final_exp;
+    logic [9:0] final_frac;
+
+    always_comb begin
+        if (math_result[11] == 1'b1) begin
+         
+            final_exp  = exp_larger + 1;
+            final_frac = math_result [10:1];
+        end else begin
+        
+            final_exp  = exp_larger;
+            final_frac = math_result[9:0];
+        end
+    end
+    
+    assign add_result = {final_sign, final_exp, final_frac};
+
+endmodule

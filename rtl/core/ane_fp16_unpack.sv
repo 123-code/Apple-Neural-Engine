@@ -38,8 +38,8 @@ module ane_fp16_unpack (
     function automatic logic [15:0] clean_fp16(input logic [15:0] val, input logic mac_mode);
 
 
-        if (val[14:10] === 5'b11111 && val[9:0] != 0) return 16'h7C00;
-        if (val[14:10] === 5'b00000 && val[9:0] != 0 && mac_mode) return 16'h0000;
+        if (val[14:10] == 5'b11111 && val[9:0] != 0) return 16'h7C00;
+        if (val[14:10] == 5'b00000 && val[9:0] != 0 && mac_mode) return 16'h0000;
         return val;
     endfunction
 

@@ -38,6 +38,6 @@ always_comb begin
         end
         
 end
-assign z_out = {sign_out,normalized_exp[4:0],normalized_frac}
+assign z_out = {sign_out,normalized_exp[4:0],normalized_frac};
 
 endmodule

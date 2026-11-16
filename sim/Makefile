@@ -10,9 +10,8 @@ RTL_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../rtl)
 # Per-module RTL source lists
 SRCS_ane_fp16_unpack := $(RTL_DIR)/core/ane_fp16_unpack.sv
 
-# Verified, lint-clean RTL modules (grown file-by-file across phases)
-VERIFIED_SRCS := \
-	$(RTL_DIR)/core/ane_fp16_unpack.sv
+# Verified, lint-clean top modules (grown file-by-file)
+VERIFIED_TOPS := ane_fp16_unpack
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -21,6 +20,7 @@ endif
 
 COCOTB_TOPLEVEL     = $(TOP)
 COCOTB_TEST_MODULES = $(TEST)
+SIM_BUILD           = sim_build/$(TOP)
 
 # cocotb 2.x ignores WAVES for verilator; this writes dump.fst
 EXTRA_ARGS += --trace-fst --trace-structs -Wall
@@ -31,10 +31,15 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-all test waves
+.PHONY: lint lint-top lint-all test waves
 
 lint:
-	verilator --lint-only -Wall $(VERIFIED_SRCS)
+	@for top in $(VERIFIED_TOPS); do \
+		$(MAKE) lint-top TOP=$$top || exit 1; \
+	done
+
+lint-top:
+	verilator --lint-only -Wall --top-module $(TOP) $(SRCS_$(TOP))
 
 lint-all:
 	verilator --lint-only -Wall $(wildcard $(RTL_DIR)/core/*.sv)

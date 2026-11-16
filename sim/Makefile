@@ -8,10 +8,11 @@ TEST ?= test_brick1
 RTL_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../rtl)
 
 # Per-module RTL source lists
-SRCS_ane_fp16_unpack := $(RTL_DIR)/core/ane_fp16_unpack.sv
+SRCS_ane_fp16_unpack     := $(RTL_DIR)/core/ane_fp16_unpack.sv
+SRCS_ane_fp16_multiplier := $(RTL_DIR)/core/ane_fp16_multiplier.sv
 
 # Verified, lint-clean top modules (grown file-by-file)
-VERIFIED_TOPS := ane_fp16_unpack
+VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -31,7 +32,7 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-top lint-all test waves
+.PHONY: lint lint-top lint-all test test-mul waves
 
 lint:
 	@for top in $(VERIFIED_TOPS); do \
@@ -46,6 +47,10 @@ lint-all:
 
 test:
 	$(MAKE) TOP=ane_fp16_unpack TEST=test_brick1
+	$(MAKE) TOP=ane_fp16_multiplier TEST=test_fp16_mul
+
+test-mul:
+	$(MAKE) TOP=ane_fp16_multiplier TEST=test_fp16_mul
 
 waves:
 	gtkwave dump.fst &

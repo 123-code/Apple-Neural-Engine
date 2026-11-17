@@ -337,7 +337,7 @@ def ane_dot_product(
     for xb, wb in zip(x_bits_list, w_bits_list):
         xc = clean_fp16_input(xb, op_is_mac=1)
         wc = clean_fp16_input(wb, op_is_mac=1)
-        prods.append(ane_fp16_mul_exact(xc, wc))
+        prods.append(fp16_bits_to_fpval(ane_fp16_mul(xc, wc)))
 
     while len(prods) % 4 != 0:
         prods.append(FpVal.zero(0))
@@ -350,7 +350,7 @@ def ane_dot_product(
             tile_sig_bits=tile_sig_bits,
             align_sig_bits=align_sig_bits,
         )
-        acc = ane_fp_add(acc, t, target_sig_bits=acc_sig_bits, min_exp=-126, max_exp=127)
+        acc = ane_fp_add(acc, t, target_sig_bits=acc_sig_bits, min_exp=-126, max_exp=127, align_sig_bits=acc_sig_bits)
 
     return fpval_to_fp16_bits(acc, ceiling_exp=ceiling_exp)
 

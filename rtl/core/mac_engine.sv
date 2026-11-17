@@ -1,57 +1,115 @@
+
 module mac_engine (
     input  logic        clk,
     input  logic        rst_n,
-    
-   
-    input  logic [31:0] s_axis_tdata,
-    input  logic        s_axis_tvalid,
-    output logic        s_axis_tready,
 
 
-    output logic [15:0] mac_result,
-    output logic        mac_valid
+    input  logic        valid_in,
+    output logic        ready_in,
+    input  logic        in_last,         // 1 on the final 4-lane beat of a dot product
+    input  logic [63:0] x_in,            // 4 x fp16 activations
+    input  logic [63:0] w_fp16_in,       // 4 x fp16 weights
+    input  logic [15:0] w_nibble_in,     // 4 x 4-bit palette indices
+    input  logic [3:0]  sparse_mask_in,  // 4 x 1-bit sparsity keep masks
+    input  logic [1:0]  weight_fmt,      // 0=fp16, 1=int4 LUT, 2=sparse
+    input  logic [15:0] lut [0:15],      // 16-entry fp16 weight palette
+
+    // Downstream accumulated output
+    output logic [15:0] mac_result,      // Rounded fp16 running/final dot product
+    output logic        mac_valid,       // High when accumulator updated this cycle
+    output logic        mac_last         // High when `mac_result` is the final dot-product sum
 );
 
-   
-    logic [15:0] clean_x, clean_w;
-    logic        clean_valid;
-    logic [15:0] mult_result;
-    logic [15:0] add_result;
-  
-    logic [15:0] accumulator;
 
-    ane_fp16_unpack u_unpacker (
-        .clk(clk), .rst_n(rst_n),
-        .tdata(s_axis_tdata), .tvalid(s_axis_tvalid), .tready(s_axis_tready),
-        .x_out(clean_x), .w_out(clean_w), .valid_out(clean_valid)
-    );
+    logic [3:0]  lane_valid_out;
+    logic [3:0]  lane_ready_in;
+    logic [63:0] clean_x_bus;
+    logic [63:0] clean_w_bus;
+    logic        s0_valid;
+    logic        s0_last;
 
-    ane_fp16_multiplier u_multiplier (
-        .a_in(clean_x), .b_in(clean_w),
-        .z_out(mult_result)
-    );
+    assign ready_in = &lane_ready_in;
+    assign s0_valid = &lane_valid_out;
 
-    ane_fp16_adder u_adder (
-      
-        .a_in(mult_result),
-        .b_in(accumulator),
-        
-        
-        .add_result( add_result )
-    );
+    genvar i;
+    generate
+        for (i = 0; i < 4; i++) begin : gen_unpack
+            ane_fp16_unpack u_unpack (
+                .clk           (clk),
+                .rst_n         (rst_n),
+                .valid_in      (valid_in),
+                .ready_in      (lane_ready_in[i]),
+                .x_in          (x_in[16*i +: 16]),
+                .w_fp16_in     (w_fp16_in[16*i +: 16]),
+                .w_nibble_in   (w_nibble_in[4*i +: 4]),
+                .sparse_mask_in(sparse_mask_in[i]),
+                .weight_fmt    (weight_fmt),
+                .op_is_mac     (1'b1),
+                .lut           (lut),
+                .valid_out     (lane_valid_out[i]),
+                .ready_out     (1'b1),
+                .x_out         (clean_x_bus[16*i +: 16]),
+                .w_out         (clean_w_bus[16*i +: 16])
+            );
+        end
+    endgenerate
 
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-
-            accumulator <= 16'h0000;
-        end else if (clean_valid == 1'b1) begin
-
-            accumulator <= add_result;
+            s0_last <= 1'b0;
+        end else if (ready_in) begin
+            s0_last <= valid_in ? in_last : 1'b0;
         end
     end
 
-    assign mac_result = accumulator;
-    assign mac_valid  = clean_valid;
+
+    logic [16:0] tile_sum_17b;
+    logic [31:0] tile_fp32;
+
+    ane_radix4_mac_tile u_tile (
+        .x_bus   (clean_x_bus),
+        .w_bus   (clean_w_bus),
+        .tile_sum(tile_sum_17b)
+    );
+
+    ane_fp16_to_fp32 #(
+        .FRAC_BITS(11)
+    ) u_upcast (
+        .fp16_in (tile_sum_17b),
+        .fp32_out(tile_fp32)
+    );
+
+
+    logic        clear_next;
+    logic [31:0] acc_fp32;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            clear_next <= 1'b1;
+            mac_last   <= 1'b0;
+        end else if (s0_valid) begin
+            clear_next <= s0_last;
+            mac_last   <= s0_last;
+        end else begin
+            mac_last   <= 1'b0;
+        end
+    end
+
+    ane_wide_accum u_accum (
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .valid_in (s0_valid),
+        .clear    (clear_next),
+        .fp32_in  (tile_fp32),
+        .valid_out(mac_valid),
+        .fp32_out (acc_fp32)
+    );
+
+
+    ane_out_round u_round (
+        .fp32_in (acc_fp32),
+        .fp16_out(mac_result)
+    );
 
 endmodule

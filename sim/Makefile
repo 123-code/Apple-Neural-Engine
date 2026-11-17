@@ -18,9 +18,18 @@ SRCS_ane_radix4_mac_tile := \
 SRCS_ane_fp16_to_fp32    := $(RTL_DIR)/core/fp16_to_fp32.sv
 SRCS_ane_out_round       := $(RTL_DIR)/core/ane_out_round.sv
 SRCS_ane_wide_accum      := $(RTL_DIR)/core/ane_wide_accum.sv
+SRCS_mac_engine          := \
+	$(RTL_DIR)/core/mac_engine.sv \
+	$(RTL_DIR)/core/ane_fp16_unpack.sv \
+	$(RTL_DIR)/core/ane_radix4_mac_tile.sv \
+	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
+	$(RTL_DIR)/core/ane_fp16_adder.sv \
+	$(RTL_DIR)/core/fp16_to_fp32.sv \
+	$(RTL_DIR)/core/ane_wide_accum.sv \
+	$(RTL_DIR)/core/ane_out_round.sv
 
 # Verified, lint-clean top modules (grown file-by-file)
-VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum
+VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum mac_engine
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -40,7 +49,7 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-top lint-all test test-mul test-add test-tile test-upcast test-round test-accum waves
+.PHONY: lint lint-top lint-all test test-mul test-add test-tile test-upcast test-round test-accum test-mac waves
 
 lint:
 	@for top in $(VERIFIED_TOPS); do \
@@ -61,6 +70,7 @@ test:
 	$(MAKE) TOP=ane_fp16_to_fp32 TEST=test_fp16_to_fp32
 	$(MAKE) TOP=ane_out_round TEST=test_out_round
 	$(MAKE) TOP=ane_wide_accum TEST=test_wide_accum
+	$(MAKE) TOP=mac_engine TEST=test_mac_engine
 
 test-mul:
 	$(MAKE) TOP=ane_fp16_multiplier TEST=test_fp16_mul
@@ -79,6 +89,9 @@ test-round:
 
 test-accum:
 	$(MAKE) TOP=ane_wide_accum TEST=test_wide_accum
+
+test-mac:
+	$(MAKE) TOP=mac_engine TEST=test_mac_engine
 
 waves:
 	gtkwave dump.fst &

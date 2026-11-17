@@ -15,9 +15,12 @@ SRCS_ane_radix4_mac_tile := \
 	$(RTL_DIR)/core/ane_radix4_mac_tile.sv \
 	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
+SRCS_ane_fp16_to_fp32    := $(RTL_DIR)/core/fp16_to_fp32.sv
+SRCS_ane_out_round       := $(RTL_DIR)/core/ane_out_round.sv
+SRCS_ane_wide_accum      := $(RTL_DIR)/core/ane_wide_accum.sv
 
 # Verified, lint-clean top modules (grown file-by-file)
-VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile
+VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -29,7 +32,7 @@ COCOTB_TEST_MODULES = $(TEST)
 SIM_BUILD           = sim_build/$(TOP)
 
 # cocotb 2.x ignores WAVES for verilator; this writes dump.fst
-EXTRA_ARGS += --trace-fst --trace-structs -Wall
+EXTRA_ARGS += --trace-fst --trace-structs -Wall -Wno-DECLFILENAME
 SIM_ARGS   += --trace
 
 # Ensure `from oracle...` resolves
@@ -37,7 +40,7 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-top lint-all test test-mul test-add test-tile waves
+.PHONY: lint lint-top lint-all test test-mul test-add test-tile test-upcast test-round test-accum waves
 
 lint:
 	@for top in $(VERIFIED_TOPS); do \
@@ -45,16 +48,19 @@ lint:
 	done
 
 lint-top:
-	verilator --lint-only -Wall --top-module $(TOP) $(SRCS_$(TOP))
+	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module $(TOP) $(SRCS_$(TOP))
 
 lint-all:
-	verilator --lint-only -Wall $(wildcard $(RTL_DIR)/core/*.sv)
+	verilator --lint-only -Wall -Wno-DECLFILENAME $(wildcard $(RTL_DIR)/core/*.sv)
 
 test:
 	$(MAKE) TOP=ane_fp16_unpack TEST=test_brick1
 	$(MAKE) TOP=ane_fp16_multiplier TEST=test_fp16_mul
 	$(MAKE) TOP=ane_fp16_adder TEST=test_fp16_add
 	$(MAKE) TOP=ane_radix4_mac_tile TEST=test_tile4
+	$(MAKE) TOP=ane_fp16_to_fp32 TEST=test_fp16_to_fp32
+	$(MAKE) TOP=ane_out_round TEST=test_out_round
+	$(MAKE) TOP=ane_wide_accum TEST=test_wide_accum
 
 test-mul:
 	$(MAKE) TOP=ane_fp16_multiplier TEST=test_fp16_mul
@@ -64,6 +70,15 @@ test-add:
 
 test-tile:
 	$(MAKE) TOP=ane_radix4_mac_tile TEST=test_tile4
+
+test-upcast:
+	$(MAKE) TOP=ane_fp16_to_fp32 TEST=test_fp16_to_fp32
+
+test-round:
+	$(MAKE) TOP=ane_out_round TEST=test_out_round
+
+test-accum:
+	$(MAKE) TOP=ane_wide_accum TEST=test_wide_accum
 
 waves:
 	gtkwave dump.fst &

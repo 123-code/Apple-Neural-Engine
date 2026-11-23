@@ -14,8 +14,16 @@ module mac_engine (
     input  logic [1:0]  weight_fmt,      // 0=fp16, 1=int4 LUT, 2=sparse
     input  logic [15:0] lut [0:15],      // 16-entry fp16 weight palette
 
+    // Epilogue (GOC + Activation / 33-Knot LUT) configuration
+    input  logic [15:0] gain_in,
+    input  logic [15:0] bias_in,
+    input  logic [1:0]  act_mode,        // 0=Bypass, 1=ReLU, 2=33-Knot LUT
+    input  logic [15:0] lut_scale,
+    input  logic [15:0] lut_offset,
+    input  logic [15:0] knots [0:32],
+
     // Downstream accumulated output
-    output logic [15:0] mac_result,      // Rounded fp16 running/final dot product
+    output logic [15:0] mac_result,      // Post-epilogue fp16 output
     output logic        mac_valid,       // High when accumulator updated this cycle
     output logic        mac_last         // High when `mac_result` is the final dot-product sum
 );
@@ -107,9 +115,22 @@ module mac_engine (
     );
 
 
+    logic [15:0] round_fp16;
+
     ane_out_round u_round (
         .fp32_in (acc_fp32),
-        .fp16_out(mac_result)
+        .fp16_out(round_fp16)
+    );
+
+    ane_epilogue_goc u_epilogue (
+        .x_in      (round_fp16),
+        .gain_in   (gain_in),
+        .bias_in   (bias_in),
+        .act_mode  (act_mode),
+        .lut_scale (lut_scale),
+        .lut_offset(lut_offset),
+        .knots     (knots),
+        .y_out     (mac_result)
     );
 
 endmodule

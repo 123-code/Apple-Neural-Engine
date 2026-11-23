@@ -1,10 +1,12 @@
+import math
 import random
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge
 
 from oracle.ane_numerics import ane_dot_product
-from oracle.b1_unpack_oracle import FMT_FP16, FMT_INT4_LUT, FMT_SPARSE, FP16_POS_INF
+from oracle.b1_unpack_oracle import FMT_FP16, FMT_INT4_LUT, FMT_SPARSE, FP16_POS_INF, clean_fp16_input
+from oracle.b5_epilogue_lut_oracle import ACT_LUT, ACT_NONE, ACT_RELU, ane_epilogue_goc_oracle, build_pwl_table
 from oracle.fp16_utils import float_to_fp16_bits, fp16_bits_to_float
 
 
@@ -28,6 +30,13 @@ async def _reset_dut(dut):
     dut.weight_fmt.value = FMT_FP16
     for i in range(16):
         dut.lut[i].value = 0
+    dut.gain_in.value = float_to_fp16_bits(1.0)
+    dut.bias_in.value = 0x0000
+    dut.act_mode.value = 0
+    dut.lut_scale.value = float_to_fp16_bits(1.0)
+    dut.lut_offset.value = 0x0000
+    for i in range(33):
+        dut.knots[i].value = 0
     await RisingEdge(dut.clk)
     dut.rst_n.value = 1
     await RisingEdge(dut.clk)
@@ -123,4 +132,37 @@ async def test_mac_engine_randomized_streams(dut):
         actual = await _stream_dot_product(dut, x_vec, w_vec, rng=rng)
         assert actual == expected, (
             f"Dot product {idx} (len={length}) mismatch: Oracle=0x{expected:04X} Hardware=0x{actual:04X}"
+        )
+
+
+@cocotb.test()
+async def test_mac_engine_with_epilogue_modes(dut):
+    """Stream 200 random dot products through full MAC + Epilogue (GOC + Bypass/ReLU/33-Knot LUT)."""
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    await _reset_dut(dut)
+    rng = random.Random(777)
+
+    scale_s, off_s, sig_knots = build_pwl_table(lambda x: 1.0 / (1.0 + math.exp(-x)), -8.0, 8.0)
+    dut.lut_scale.value = scale_s
+    dut.lut_offset.value = off_s
+    for i in range(33):
+        dut.knots[i].value = sig_knots[i]
+
+    for idx in range(200):
+        length = rng.randint(1, 32)
+        x_vec = [rng.randint(0, 0xFFFF) for _ in range(length)]
+        w_vec = [rng.randint(0, 0xFFFF) for _ in range(length)]
+        gb = clean_fp16_input(rng.randint(0, 0xFFFF), op_is_mac=1)
+        bb = clean_fp16_input(rng.randint(0, 0xFFFF), op_is_mac=1)
+        mode = rng.choice([ACT_NONE, ACT_RELU, ACT_LUT])
+
+        dut.gain_in.value = gb
+        dut.bias_in.value = bb
+        dut.act_mode.value = mode
+
+        raw_dot = ane_dot_product(x_vec, w_vec)
+        expected = ane_epilogue_goc_oracle(raw_dot, gb, bb, mode, scale_s, off_s, sig_knots)
+        actual = await _stream_dot_product(dut, x_vec, w_vec, rng=rng)
+        assert actual == expected, (
+            f"Epilogue dot product {idx} (mode={mode}) mismatch: Oracle=0x{expected:04X} Hardware=0x{actual:04X}"
         )

@@ -26,14 +26,15 @@ SRCS_mac_engine          := \
 	$(RTL_DIR)/core/ane_fp16_adder.sv \
 	$(RTL_DIR)/core/fp16_to_fp32.sv \
 	$(RTL_DIR)/core/ane_wide_accum.sv \
-	$(RTL_DIR)/core/ane_out_round.sv
+	$(RTL_DIR)/core/ane_out_round.sv \
+	$(RTL_DIR)/core/ane_epilogue_goc.sv
 SRCS_ane_epilogue_goc    := \
 	$(RTL_DIR)/core/ane_epilogue_goc.sv \
 	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
 
 # Verified, lint-clean top modules (grown file-by-file)
-VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum mac_engine
+VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum ane_epilogue_goc mac_engine
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)

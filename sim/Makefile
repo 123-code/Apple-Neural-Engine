@@ -32,6 +32,10 @@ SRCS_ane_epilogue_goc    := \
 	$(RTL_DIR)/core/ane_epilogue_goc.sv \
 	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
+SRCS_m2_prod             := $(RTL_DIR)/core/m2_prod.sv
+SRCS_m2_to_fp16          := $(RTL_DIR)/core/m2_to_fp16.sv
+SRCS_m2_accum            := $(RTL_DIR)/core/m2_accum.sv
+SRCS_m2_fp16_mul_away    := $(RTL_DIR)/core/m2_fp16_mul_away.sv
 
 # Verified, lint-clean top modules (grown file-by-file)
 VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum ane_epilogue_goc mac_engine
@@ -100,6 +104,18 @@ test-mac:
 
 test-goc:
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc
+
+test-m2-prod:
+	$(MAKE) TOP=m2_prod TEST=test_m2_prod
+
+test-m2-conv:
+	$(MAKE) TOP=m2_to_fp16 TEST=test_m2_to_fp16
+
+test-m2-accum:
+	$(MAKE) TOP=m2_accum TEST=test_m2_accum
+
+test-m2-mac:
+	$(MAKE) TOP=mac_engine TEST=test_mac_engine_m2
 
 waves:
 	gtkwave dump.fst &

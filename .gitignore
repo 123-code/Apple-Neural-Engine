@@ -26,6 +26,10 @@ work/
 *.wlf
 
 # Synthesis / FPGA (common tool junk)
+fpga/impl/
+*.fs
+*.gprj.user
+.pytest_cache/
 *.jou
 *.log
 *.str

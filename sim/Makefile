@@ -32,9 +32,18 @@ SRCS_ane_epilogue_goc    := \
 	$(RTL_DIR)/core/ane_epilogue_goc.sv \
 	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
+SRCS_ane_feeder          := \
+	$(RTL_DIR)/soc/ane_feeder.sv \
+	$(SRCS_mac_engine)
+SRCS_ane_soc             := \
+	$(RTL_DIR)/soc/ane_soc.sv \
+	$(RTL_DIR)/soc/ane_prog_mem.sv \
+	$(RTL_DIR)/soc/ane_uart_tx.sv \
+	$(RTL_DIR)/soc/picorv32.v \
+	$(SRCS_ane_feeder)
 
 # Verified, lint-clean top modules (grown file-by-file)
-VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum ane_epilogue_goc mac_engine
+VERIFIED_TOPS := ane_fp16_unpack ane_fp16_multiplier ane_fp16_adder ane_radix4_mac_tile ane_fp16_to_fp32 ane_out_round ane_wide_accum ane_epilogue_goc mac_engine ane_feeder ane_soc
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -54,7 +63,7 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-top lint-all test test-mul test-add test-tile test-upcast test-round test-accum test-mac test-goc waves
+.PHONY: lint lint-top lint-all test test-mul test-add test-tile test-upcast test-round test-accum test-mac test-goc test-soc waves
 
 lint:
 	@for top in $(VERIFIED_TOPS); do \
@@ -100,6 +109,9 @@ test-mac:
 
 test-goc:
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc
+
+test-soc:
+	$(MAKE) TOP=ane_soc TEST=test_ane_soc
 
 waves:
 	gtkwave dump.fst &

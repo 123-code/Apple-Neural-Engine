@@ -1,0 +1,112 @@
+{
+ "bias (fp16-exact values)": {
+  "fp16(acc16+b16) RNE": 1150,
+  "fp16(acc16+b16) away": 1150,
+  "fp16(acc+b16) away": 0,
+  "fp16(acc+b32) away": 0
+ },
+ "bias (needs fp32 precision)": {
+  "fp16(acc16+b16) RNE": 1231,
+  "fp16(acc16+b16) away": 1252,
+  "fp16(acc+b16) away": 0,
+  "fp16(acc+b32) away": 994
+ },
+ "scale x0.3": {
+  "fp16(acc16*s16) RNE": 0,
+  "fp16(acc16*s16) away": 0,
+  "fp16(acc*s16) away": 1049
+ },
+ "scale x1.7": {
+  "fp16(acc16*s16) RNE": 0,
+  "fp16(acc16*s16) away": 0,
+  "fp16(acc*s16) away": 1043
+ },
+ "scale x-2.5": {
+  "fp16(acc16*s16) RNE": 437,
+  "fp16(acc16*s16) away": 0,
+  "fp16(acc*s16) away": 1126
+ },
+ "relu": {
+  "relu(acc16)": 0
+ },
+ "act_sigmoid": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.003354806268491606,
+  "nan_outputs": 0,
+  "f(0)": 0.5,
+  "f(-0)": 0.5,
+  "f(+inf)": 1.0,
+  "f(-inf)": 0.0,
+  "f(NaN)": 1.0
+ },
+ "act_tanh": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.0016134613237781537,
+  "nan_outputs": 0,
+  "f(0)": 0.0,
+  "f(-0)": 0.0,
+  "f(+inf)": 1.0,
+  "f(-inf)": -1.0,
+  "f(NaN)": 1.0
+ },
+ "act_exp": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 279.69208829073614,
+  "nan_outputs": 0,
+  "f(0)": 1.0,
+  "f(-0)": 1.0,
+  "f(+inf)": Infinity,
+  "f(-inf)": 0.0,
+  "f(NaN)": Infinity
+ },
+ "act_gelu": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.006159085372359041,
+  "nan_outputs": 0,
+  "f(0)": -0.0007538795471191406,
+  "f(-0)": -0.0007538795471191406,
+  "f(+inf)": Infinity,
+  "f(-inf)": 0.0,
+  "f(NaN)": Infinity
+ },
+ "act_silu": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.014906446039368748,
+  "nan_outputs": 0,
+  "f(0)": -0.0017042160034179688,
+  "f(-0)": -0.0017042160034179688,
+  "f(+inf)": Infinity,
+  "f(-inf)": 0.0,
+  "f(NaN)": Infinity
+ },
+ "act_relu": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.0,
+  "nan_outputs": 0,
+  "f(0)": 0.0,
+  "f(-0)": 0.0,
+  "f(+inf)": Infinity,
+  "f(-inf)": 0.0,
+  "f(NaN)": Infinity
+ },
+ "act_softplus": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.006551692943925325,
+  "nan_outputs": 0,
+  "f(0)": 0.693359375,
+  "f(-0)": 0.693359375,
+  "f(+inf)": Infinity,
+  "f(-inf)": 0.0,
+  "f(NaN)": Infinity
+ },
+ "act_erf": {
+  "fused_vs_standalone_mismatches": 1023,
+  "max_abs_err_|x|<16": 0.0008642153360944871,
+  "nan_outputs": 0,
+  "f(0)": 0.0,
+  "f(-0)": 0.0,
+  "f(+inf)": 1.0,
+  "f(-inf)": -1.0,
+  "f(NaN)": 1.0
+ }
+}

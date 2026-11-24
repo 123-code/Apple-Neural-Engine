@@ -1,0 +1,49 @@
+{
+ "bias_position": {
+  "rows": [
+   "+2e4,-2e4",
+   "-2e4,+2e4",
+   "1e4,1e4",
+   "3e4,-3e4"
+  ],
+  "ane": [
+   Infinity,
+   20000.0,
+   Infinity,
+   Infinity
+  ],
+  "bias_first": [
+   Infinity,
+   0.0,
+   Infinity,
+   Infinity
+  ],
+  "bias_last_(oracle)": [
+   20000.0,
+   20000.0,
+   Infinity,
+   20000.0
+  ]
+ },
+ "bias_then_scale_mismatches": 0,
+ "overflow_then_inf": {
+  "rows": [
+   "ovf+ then -inf",
+   "ovf+ then +inf",
+   "-inf then ovf+",
+   "ovf- then +inf"
+  ],
+  "ane": [
+   0.0,
+   Infinity,
+   -Infinity,
+   0.0
+  ],
+  "oracle": [
+   0.0,
+   Infinity,
+   -Infinity,
+   0.0
+  ]
+ }
+}

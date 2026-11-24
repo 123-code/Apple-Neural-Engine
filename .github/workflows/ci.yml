@@ -28,7 +28,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Python oracle tests
-        run: pytest -v oracle/test_numerics.py
+        run: pytest -v oracle/test_numerics.py oracle/test_silicon_m2.py
 
       - name: Lint verified RTL
         run: make -C sim lint

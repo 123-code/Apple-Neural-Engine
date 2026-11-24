@@ -1,7 +1,37 @@
 # ANE-Inspired Numerics Specification (`docs/numerics.md`)
 
-Golden reference: `oracle/ane_numerics.py` (pure integer Python, bit-exact to RTL).  
+Two MAC models live in `oracle/`:
+
+- **`oracle/m2_mac.py` — measured on Apple M2 (h14g).** Replayed bit-exact against every vector in `silicon/vectors/` by `oracle/test_silicon_m2.py` (~221k outputs: probes, 196k K=1 products, random matmuls K=2..16384, five convolutions). This is the target.
+- **`oracle/ane_numerics.py` — the paper's M1 (H13) model.** The RTL in `rtl/core/` implements this one today. It matches 24/50 of the M2 probes.
+
 Paper reference: Spencer H. Bryngelson, *Apple Neural Engine: Architecture, Programming, and Performance* (arXiv:2606.22283v1, Ch. 3 & Ch. 20).
+
+## 0. Measured M2 MAC (`oracle/m2_mac.py`)
+
+| Stage | Behavior (M2, measured) |
+| :--- | :--- |
+| Product | Exact fp16 x fp16 product. NaN input acts as +Inf, `0 * Inf -> +0`. Denormal inputs are **kept**. |
+| Product drop | If `Ea + Eb < -16` (denormals count as -14) the product is **dropped to 0** (alignment shift > 20). |
+| Product rounding | Otherwise rounded to a multiple of **2^-16**, ties **away from zero**. |
+| Accumulator | Exact fixed-point sum: sign + 31 bits, LSB 2^-16. No 4-lane tile rounding is visible. |
+| Overflow | A running sum with `\|sum\| >= 2^15` sticks at ±Inf (no wrap). Index order matched every order probe. |
+| Output | fixed point -> fp16, ties **away from zero** (`2048+1 -> 2050`, `2052+1 -> 2054`); fp16 denormal outputs kept. |
+
+NaN: acts as ±Inf **with its own sign** (the paper's M1 rule "NaN -> +Inf" is wrong on M2); `-NaN + Inf -> +0`.
+
+### Epilogue (`oracle/m2_epilogue.py`, measured)
+
+| Op | Behavior (M2, measured) |
+| :--- | :--- |
+| Bias | Rounded to the **2^-16 grid** (ties away) and added **inside** the fixed-point accumulator **before the products** (accumulator starts at the bias; matters for overflow), then one fp16 conversion. fp32 biases are rounded to fp16 first. |
+| Scale (`* s`) | Separate fp16 multiply **after** the conversion, ties away from zero; a zero result is +0. |
+| ReLU | On the fp16 output. |
+| Activations | Fused after a matmul == the standalone op's table, for all 65,536 inputs (relu, sigmoid, tanh, exp, gelu, silu, softplus, erf). Tables are measured (`silicon/vectors/act_*.npz`), not yet modelled. gelu(0) = -0.000754 (paper M1: -0.000543); sigmoid flat below -9.93; exp -> Inf above 11.09. |
+
+Also measured: bias + scale = bias in accumulator, convert, then scale; overflow followed by an opposite-sign Inf gives +0. Not measured yet: a closed-form model of the activation tables (tried and rejected: uniform 33-knot PWL, ~40 ulp; tanh-based sigmoid; bit-segmented tables fit tanh to ~0.75 ulp only). Reproduce with `.venv/bin/python silicon/probe_m2.py`, `probe_m2_step2.py`, `probe_m2_denorm.py`, `probe_m2_epilogue.py`, `probe_m2_epilogue2.py` (needs `pip install aneforge` in `.venv`).
+
+## The paper's M1 model (`oracle/ane_numerics.py`, implemented by the RTL)
 
 ---
 
@@ -10,11 +40,11 @@ Paper reference: Spencer H. Bryngelson, *Apple Neural Engine: Architecture, Prog
 | Stage | Behavior | Paper Ref | Oracle / RTL Module |
 | :--- | :--- | :--- | :--- |
 | **Input Unpack** | `NaN -> +Inf (0x7C00)`. Denormals flushed to `+0.0` when `op_is_mac=1` (preserved when `op_is_mac=0`). Weight decode: dense fp16, int4 LUT, sparse mask. | §3.6, §7.2 | `b1_unpack_oracle.py` / `ane_fp16_unpack.sv` |
-| **Multiplier** | `fp16 x fp16` with round-half-to-even. Subnormal products flushed to `±0.0`. `0 * Inf -> +0.0`. | §3.1, §3.6 | `ane_fp16_mul` / `ane_fp16_mul.sv` |
-| **Radix-4 Tile** | 4 lanes reduced **left-to-right** (`((l0 + l1) + l2) + l3`), **12-bit significand** (1 implicit + 11 frac), fixed 12-bit alignment window (shifts >= 12 bits truncate to 0), round-half-to-even. | §3.2, §20.3 | `ane_tile4` / `ane_tile4.sv` |
-| **Wide Accumulator** | `fp32`-class running sum (24-bit significand, 8-bit exponent) of tile outputs. `Inf - Inf -> +0.0`. | §3.2, §3.6 | `ane_fp_add(..., 24)` / `ane_acc_wide.sv` |
+| **Multiplier** | `fp16 x fp16` with round-half-to-even. Subnormal products flushed to `±0.0`. `0 * Inf -> +0.0`. | §3.1, §3.6 | `ane_fp16_mul` / `ane_fp16_multiplier.sv` |
+| **Radix-4 Tile** | 4 lanes reduced **left-to-right** (`((l0 + l1) + l2) + l3`), **12-bit significand** (1 implicit + 11 frac), fixed 12-bit alignment window (shifts >= 12 bits truncate to 0), round-half-to-even. | §3.2, §20.3 | `ane_tile4` / `ane_radix4_mac_tile.sv` |
+| **Wide Accumulator** | `fp32`-class running sum (24-bit significand, 8-bit exponent) of tile outputs. `Inf - Inf -> +0.0`. | §3.2, §3.6 | `ane_fp_add(..., 24)` / `ane_wide_accum.sv` |
 | **Output Round** | `fp32 -> fp16` round-half-to-even, with MAC saturation ceiling: `|val| >= 2^15 (32768) -> ±Inf`. | §3.6, §3.7 | `fpval_to_fp16_bits(..., ceiling_exp=15)` / `ane_out_round.sv` |
-| **Post (GOC)** | Per-channel `fp16 * scale + bias`, optional ReLU. | §3.1, §20.8 | `ane_post_op` / `ane_post.sv` |
+| **Post (GOC)** | Per-channel `fp16 * scale + bias`, optional ReLU. | §3.1, §20.8 | `ane_epilogue_goc_oracle` (b5) / `ane_epilogue_goc.sv` |
 
 ---
 

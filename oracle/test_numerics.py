@@ -1,11 +1,11 @@
 from oracle.fp16_utils import float_to_fp16_bits, fp16_bits_to_float
 from oracle.b1_unpack_oracle import FP16_POS_ZERO, FP16_POS_INF
+from oracle.b5_epilogue_lut_oracle import ACT_NONE, ACT_RELU, ane_epilogue_goc_oracle
 from oracle.ane_numerics import (
     FP16_NEG_INF,
     ane_dot_product,
     ane_fp16_mul,
     ane_fp_add,
-    ane_post_op,
     fp16_bits_to_fpval,
     fpval_to_fp16_bits,
     fpval_to_fp32_bits,
@@ -71,7 +71,7 @@ def test_indeterminate_rules():
     ) == 1.0
 
 
-def test_fp32_roundtrip_and_post_op():
+def test_fp32_roundtrip_and_goc():
     for val in (0.0, -0.0, 1.0, -3.5, 4096.0, 32752.0, float("inf"), float("-inf")):
         b16 = float_to_fp16_bits(val)
         b32 = fpval_to_fp32_bits(fp16_bits_to_fpval(b16))
@@ -82,6 +82,6 @@ def test_fp32_roundtrip_and_post_op():
     x = float_to_fp16_bits(-2.0)
     s = float_to_fp16_bits(1.5)
     b = float_to_fp16_bits(1.0)
-    assert fp16_bits_to_float(ane_post_op(x, s, b, relu=False)) == -2.0
-    assert ane_post_op(x, s, b, relu=True) == FP16_POS_ZERO
+    assert fp16_bits_to_float(ane_epilogue_goc_oracle(x, s, b, ACT_NONE)) == -2.0
+    assert ane_epilogue_goc_oracle(x, s, b, ACT_RELU) == FP16_POS_ZERO
 

@@ -1,5 +1,8 @@
 """
-Golden bit-exact integer-only numerics oracle for the ANE-inspired fp16 MAC core.
+M1 (paper, H13) MAC model: 4-lane tiles with a 12-bit window feeding an fp32-class accumulator.
+Fitted to the paper's M1 probes; the RTL in rtl/core/ implements THIS model today.
+The measured M2 (h14g) model is oracle/m2_mac.py -- it disagrees with this file on 26/50
+silicon probes (see silicon/vectors/m2_probes.json).
 
 All arithmetic is implemented with Python integers (no numpy/float arithmetic
 inside the datapath model) so every shift, sticky bit, tie-break, and saturation
@@ -353,34 +356,6 @@ def ane_dot_product(
         acc = ane_fp_add(acc, t, target_sig_bits=acc_sig_bits, min_exp=-126, max_exp=127, align_sig_bits=acc_sig_bits)
 
     return fpval_to_fp16_bits(acc, ceiling_exp=ceiling_exp)
-
-
-def ane_post_op(acc_fp16_bits: int, scale_bits: int, bias_bits: int, relu: bool = False) -> int:
-    """Post-accumulation GOC (§20.8): fp16 * scale + bias, then optional ReLU."""
-    xc = clean_fp16_input(acc_fp16_bits, op_is_mac=0)
-    sc = clean_fp16_input(scale_bits, op_is_mac=0)
-    bc = clean_fp16_input(bias_bits, op_is_mac=0)
-    prod = ane_fp16_mul_exact(xc, sc)
-    prod_r = (
-        _normalize_and_round(
-            sign=prod.sign,
-            exp=prod.exp,
-            sig=prod.sig,
-            frac_bits=prod.frac_bits,
-            target_sig_bits=11,
-            min_exp=-14,
-            max_exp=15,
-            flush_subnormals=False,
-        )
-        if (not prod.is_zero and not prod.is_inf)
-        else prod
-    )
-    b_val = fp16_bits_to_fpval(bc)
-    res = ane_fp_add(prod_r, b_val, target_sig_bits=11, min_exp=-14, max_exp=15, flush_subnormals=False)
-    out_bits = fpval_to_fp16_bits(res, ceiling_exp=None)
-    if relu and ((out_bits >> 15) & 1) and (out_bits & 0x7FFF) != 0:
-        return FP16_POS_ZERO
-    return out_bits
 
 
 if __name__ == "__main__":

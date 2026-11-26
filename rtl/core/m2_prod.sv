@@ -6,17 +6,25 @@ module m2_prod (
     output logic               inf_neg
 );
 
+    logic              sign_x, sign_w;
+    logic [4:0]        exponent_x, exponent_w;
+    logic [9:0]        frac_x, frac_w;
+    logic [10:0]       sig_x, sig_w;
+    logic signed [6:0] eff_ex, eff_ew;
+    logic              prod_sign;
+    logic              x_is_zero, w_is_zero;
+    logic              x_is_inf, w_is_inf;
 
-    logic[10:0]       sign_x, sign_w;
-    logic [4:0] exponent_x, exponent_w;
-    logic [9:0] frac_x, frac_w;
-    logic signed [6:0] eff_ex,eff_ew;
-    logic       prod_sign;
-    logic       x_is_zero, w_is_zero;
-    logic       x_is_inf, w_is_inf;
-    logic [10:0] sig_x, sig_w;
+
+    logic [21:0] raw_prod;
+    logic[47:0] prod_48;
+    logic signed [6:0] r;
+
+    logic [47:0] u;
 
 
+
+    // Micro-Step 1: Unpack x and w (sign, exp, frac), prod_sign, zero & inf flags
     assign sign_w = w[15];
     assign sign_x = x[15];
 
@@ -34,31 +42,51 @@ module m2_prod (
     assign x_is_inf = (exponent_x == 5'd31) ? 1'b1 : 1'b0;
     assign w_is_inf = (exponent_w == 5'd31) ? 1'b1 : 1'b0;
 
-    // Micro-Step 2: Drive `inf`, `inf_neg`, 11-bit significands (`sig_x`, `sig_w`), and effective exponents (`eff_ex`, `eff_ew`)
+    // Micro-Step 2: Unpack sig/eff_e for x and w independently, plus drive inf/inf_neg
     always_comb begin
-if(x_is_inf || w_is_inf & !x_is_zero) begin
-    p = inf;
-end
-else if(inf&prod_sign)begin
-    inf_neg = 1;
-end
-else if(exponent_x == 5'd0)begin
-    frac_x = {1'b1,frac_x};
-    sig_w = {1'b1, sig_w};
-    else
-    frac_x = {1'b1, frac_x};
-    sig_w = {1'b1, frac_x};
-end
-else if(exponent_x == 5'd0)begin
-    eff_ex = 7'sd1;
-    eff_ew
-    else
-    eff_ex = exponent_x;
-    eff_ew = exponent_w;
-end
+   
+        if (exponent_x == 5'd0) begin
+            sig_x  = {1'b0, frac_x};
+            eff_ex = 7'sd1;
+        end else begin
+            sig_x  = {1'b1, frac_x};
+            eff_ex = $signed({2'b00, exponent_x});
+        end
 
-end
+ 
+        if (exponent_w == 5'd0) begin
+            sig_w  = {1'b0, frac_w};
+            eff_ew = 7'sd1;
+        end else begin
+            sig_w  = {1'b1, frac_w};
+            eff_ew = $signed({2'b00, exponent_w});
+        end
 
 
+        inf     = 1'b0;
+        inf_neg = 1'b0;
+        if ((x_is_inf || w_is_inf) && !x_is_zero && !w_is_zero) begin
+            inf     = 1'b1;
+            inf_neg = prod_sign;
+        end
+    end
+
+    // Micro-Step 3: Multiply sig_x * sig_w, compute r = 34 - eff_ex - eff_ew, and shift/round into u
+assign raw_prod = sig_x * sig_w;
+assign prod_48 = {26'd0,raw_prod};
+assign r = 7'sd34 - eff_ex - eff_ew;
+
+always_comb begin
+    if(x_is_zero|| w_is_zero || inf || r>7'sd20) begin
+        u = 48'd0;
+    end
+    else if(r>7'sd0) begin
+        (48'd1 << 5'(r - 7'sd1));
+
+    end
+    else begin
+        prod_48 = prod_48 << 5'(-r)
+    end
+end
 
 endmodule

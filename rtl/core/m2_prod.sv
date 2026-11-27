@@ -81,14 +81,13 @@ assign r = 7'sd34 - eff_ex - eff_ew;
 
 always_comb begin
     if(x_is_zero|| w_is_zero || inf || r>7'sd20) begin
-        u = (prod_48 + (48'd1 << 5'(r - 7'sd1))) >> 5'(r);
+        u = 48'd0;
     end
     else if(r>7'sd0) begin
-        (48'd1 << 5'(r - 7'sd1));
-
+        u = (prod_48 + (48'd1 << 5'(r - 7'sd1))) >> 5'(r);
     end
     else begin
-        u = u << 5'(-r)
+        u = prod_48 << 5'(-r);
     end
 
 

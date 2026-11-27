@@ -21,6 +21,9 @@ module m2_prod (
     logic signed [6:0] r;
 
     logic [47:0] u;
+    
+    logic [32:0] u_clamped;
+    logic signed [33:0] p_mag;
 
 
 
@@ -78,15 +81,33 @@ assign r = 7'sd34 - eff_ex - eff_ew;
 
 always_comb begin
     if(x_is_zero|| w_is_zero || inf || r>7'sd20) begin
-        u = 48'd0;
+        u = (prod_48 + (48'd1 << 5'(r - 7'sd1))) >> 5'(r);
     end
     else if(r>7'sd0) begin
         (48'd1 << 5'(r - 7'sd1));
 
     end
     else begin
-        prod_48 = prod_48 << 5'(-r)
+        u = u << 5'(-r)
     end
+
+
+    
+    u_clamped = (u>48'h1_0000_0000) ? 33'h1_0000_0000 : u[32:0];
+
+     p_mag = $signed({1'b0,u_clamped});
+
+    if(inf == 1'b1)begin
+         p = 34'sd0;
+    end
+    else if (prod_sign == 1'b1) begin
+         p = -p_mag;
+    end
+    else begin
+        p = p_mag;
+    end
+
+
 end
 
 endmodule

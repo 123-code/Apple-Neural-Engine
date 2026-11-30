@@ -28,9 +28,10 @@ SRCS_mac_engine          := \
 	$(RTL_DIR)/core/ane_epilogue_goc.sv \
 	$(RTL_DIR)/core/ane_fp16_multiplier.sv \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
+SRCS_top                 := $(abspath $(RTL_DIR)/../fpga/top.sv) $(SRCS_mac_engine)
 
 # Verified, lint-clean top modules
-VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine
+VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -70,6 +71,7 @@ test:
 	$(MAKE) TOP=m2_accum TEST=test_m2_accum
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc
 	$(MAKE) TOP=mac_engine TEST=test_mac_engine_m2
+	$(MAKE) TOP=top TEST=test_fpga_top
 
 test-goc:
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc

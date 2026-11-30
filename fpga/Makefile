@@ -27,6 +27,14 @@ $(B)/syn.json: $(SRC) Makefile $(B)/C.$(C)
 flash: $(B)/ane.fs
 	openFPGALoader -b tangnano20k $<
 
+soc:
+	env DYLD_FRAMEWORK_PATH=/Applications/GowinIDE.app/Contents/Resources/Gowin_EDA/IDE/lib \
+		DYLD_LIBRARY_PATH=/Applications/GowinIDE.app/Contents/Resources/Gowin_EDA/IDE/lib \
+		/Applications/GowinIDE.app/Contents/Resources/Gowin_EDA/IDE/bin/gw_sh synth.tcl
+
+flash-soc: $(B)/pnr/ane_tang_nano_20k.fs
+	openFPGALoader -b tangnano20k $<
+
 lint:
 	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module top $(SRC)
 

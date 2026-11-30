@@ -40,9 +40,12 @@ SRCS_ane_soc             := \
 	$(RTL_DIR)/soc/ane_uart_tx.sv \
 	$(RTL_DIR)/soc/picorv32.v \
 	$(SRCS_ane_feeder)
+SRCS_tang_nano_20k_top   := \
+	$(abspath $(RTL_DIR)/../fpga/tang_nano_20k_top.sv) \
+	$(SRCS_ane_soc)
 
 # Verified, lint-clean top modules
-VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx ane_prog_mem ane_feeder ane_soc
+VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx ane_prog_mem ane_feeder ane_soc tang_nano_20k_top
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)

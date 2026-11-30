@@ -34,9 +34,15 @@ SRCS_ane_prog_mem        := $(RTL_DIR)/soc/ane_prog_mem.sv
 SRCS_ane_feeder          := \
 	$(RTL_DIR)/soc/ane_feeder.sv \
 	$(SRCS_mac_engine)
+SRCS_ane_soc             := \
+	$(RTL_DIR)/soc/ane_soc.sv \
+	$(RTL_DIR)/soc/ane_prog_mem.sv \
+	$(RTL_DIR)/soc/ane_uart_tx.sv \
+	$(RTL_DIR)/soc/picorv32.v \
+	$(SRCS_ane_feeder)
 
 # Verified, lint-clean top modules
-VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx ane_prog_mem ane_feeder
+VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx ane_prog_mem ane_feeder ane_soc
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)
@@ -56,7 +62,7 @@ export PYTHONPATH := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..):$(PYTHONP
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
-.PHONY: lint lint-top lint-all test test-goc test-m2-prod test-m2-conv test-m2-accum test-m2-mac waves
+.PHONY: lint lint-top lint-all test test-goc test-m2-prod test-m2-conv test-m2-accum test-m2-mac test-soc waves
 
 lint:
 	@for top in $(VERIFIED_TOPS); do \
@@ -77,6 +83,7 @@ test:
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc
 	$(MAKE) TOP=mac_engine TEST=test_mac_engine_m2
 	$(MAKE) TOP=top TEST=test_fpga_top
+	$(MAKE) TOP=ane_soc TEST=test_ane_soc
 
 test-goc:
 	$(MAKE) TOP=ane_epilogue_goc TEST=test_epilogue_goc
@@ -92,6 +99,9 @@ test-m2-accum:
 
 test-m2-mac:
 	$(MAKE) TOP=mac_engine TEST=test_mac_engine_m2
+
+test-soc:
+	$(MAKE) TOP=ane_soc TEST=test_ane_soc
 
 waves:
 	gtkwave dump.fst &

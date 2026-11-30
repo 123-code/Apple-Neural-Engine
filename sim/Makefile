@@ -30,9 +30,10 @@ SRCS_mac_engine          := \
 	$(RTL_DIR)/core/ane_fp16_adder.sv
 SRCS_top                 := $(abspath $(RTL_DIR)/../fpga/top.sv) $(SRCS_mac_engine)
 SRCS_ane_uart_tx         := $(RTL_DIR)/soc/ane_uart_tx.sv
+SRCS_ane_prog_mem        := $(RTL_DIR)/soc/ane_prog_mem.sv
 
 # Verified, lint-clean top modules
-VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx
+VERIFIED_TOPS := ane_fp16_unpack m2_prod m2_to_fp16 m2_accum m2_fp16_mul_away ane_epilogue_goc mac_engine top ane_uart_tx ane_prog_mem
 
 VERILOG_SOURCES ?= $(SRCS_$(TOP))
 ifeq ($(strip $(VERILOG_SOURCES)),)

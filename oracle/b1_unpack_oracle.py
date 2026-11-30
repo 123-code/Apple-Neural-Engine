@@ -31,14 +31,12 @@ def ane_unpack_stage0(
     w_nibble: int,
     sparse_mask_bit: int,
     weight_fmt: int,
-    op_is_mac: int,
     lut_bits: list[int],
 ) -> tuple[int, int]:
     """
-    Golden behavioral model of Brick 1 (Stage 0).
-    Returns (x_out_bits, w_out_bits) after 1 clock cycle.
+    Golden behavioral model of Brick 1 (Stage 0) for M2 ANE.
+    Decodes weight format; preserves denormals and NaNs bit-exact.
     """
-    # 1. Unzip the weight according to weight_fmt (Ch. 7.2 & 25.2)
     if weight_fmt == FMT_FP16:
         raw_w = w_fp16_bits & 0xFFFF
     elif weight_fmt == FMT_INT4_LUT:
@@ -48,10 +46,7 @@ def ane_unpack_stage0(
     else:
         raw_w = FP16_POS_ZERO
 
-    # 2. Apply input boundary NaN/Denormal rules to both activation and weight
-    x_out = clean_fp16_input(x_bits, op_is_mac)
-    w_out = clean_fp16_input(raw_w, op_is_mac)
-    return x_out, w_out
+    return x_bits & 0xFFFF, raw_w
 
 
 if __name__ == "__main__":

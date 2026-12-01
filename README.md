@@ -1,0 +1,90 @@
+# Apple Neural Engine — M2 Numerics & FPGA RTL
+
+![Apple Neural Engine to RTL to FPGA](docs/x_post_cover.png)
+
+Seeing how good AI has gotten at decompiling software—binaries in, code out—I wanted to try bringing that same workflow to silicon.
+
+I ran ~230,000 numerical tests directly on my M2 MacBook's **Apple Neural Engine (ANE)** using `aneforge`, worked out its exact arithmetic rules, built a matching hardware core in SystemVerilog, and verified it **bit for bit** on a **Tang Nano 20K FPGA**.
+
+---
+
+## What I Found: Why the M2 Saturates at 32,768
+
+Previous ANE research assumed the chip accumulated products in `fp32`—which couldn't explain why sums overflow to `±Inf` at **`32,768`** instead of `fp16`'s max of `65,504`.
+
+Turns out the M2 accumulator isn't floating-point at all:
+
+1. Every `fp16 × fp16` product is rounded onto a fixed integer grid in steps of **`1/65,536`** (`2^-16`), rounding halfway ties **away from zero** (tiny products below `2^-16` drop to `0`, while `fp16` subnormal inputs are kept).
+2. Products are summed—starting with the bias—inside a **32-bit signed integer**.
+3. A 32-bit signed integer tops out at `2^31` steps: **`2^31 × (1/65,536) = 32,768`**. Hit `±32,768`, and the accumulator sticks at `±Inf`.
+4. At the end, the integer total converts back to `fp16` (ties away from zero), multiplies by an optional post-scale, and runs the activation.
+
+Because standard CPUs round differently (IEEE ties-to-even and floating-point accumulation), ordinary `fp16` or `float32` CPU math doesn't match the chip on every input—our Python model (`oracle/m2_mac.py`) and FPGA RTL match **100%** across all ~221k recorded M2 outputs (`silicon/vectors/`).
+
+---
+
+## How the RTL Engine Works (`rtl/core/`)
+
+The core (`mac_engine.sv`) is a 5-stage pipelined, 4-lane engine (5 DSP blocks and ~4.6k LUT4s on the Tang Nano 20K):
+
+1. **Weight Unpack (`ane_fp16_unpack.sv`):** Across 4 lanes in parallel, a mux picks the weight format before any math starts—pass raw `fp16` through, apply a 1-bit sparsity mask, or use a 4-bit index into a **16-entry `fp16` LUT** (chosen per layer at compile time) to decompress `int4 → fp16` on the fly.
+2. **Multipliers (`m2_prod.sv`):** Multiply 4 `fp16` weights × 4 `fp16` activations in parallel, rounding each product to a `2^-16` fixed-point integer (ties away from zero).
+3. **Integer Accumulator (`m2_accum.sv`):** Loads the bias on the first beat, then adds the 4 products every cycle into a 32-bit signed integer—saturating to `±Inf` at `±32,768`.
+4. **Conversion (`m2_to_fp16.sv`):** Converts the 32-bit integer sum back to `fp16` once accumulation finishes, again rounding ties away from zero.
+5. **Epilogue (`ane_epilogue_goc.sv`, `m2_fp16_mul_away.sv`):** Multiplies the `fp16` output by `gain_in` (folding scaling into a single multiply instead of an extra pass over memory), then optionally runs `ReLU` (bit-exact with M2) or a 33-point piecewise-linear activation LUT.
+
+---
+
+## RISC-V + 4-Tile ANE SoC (`rtl/soc/`)
+
+Alongside the direct 1.5 Mbaud UART streaming harness (`fpga/top.sv`), the repo also wraps **4 parallel mini-ANE tiles** into a standalone 27 MHz RISC-V SoC (`ane_soc.sv` + `picorv32.v`) using memory-mapped I/O:
+
+* `0x0000_0000` — Program & stack RAM (`ane_prog_mem.sv`, `firmware/`)
+* `0x1000_0000` — Activation buffer BRAM (`ane_feeder.sv`)
+* `0x2000_0000` — ANE control, per-tile weights, status, and `fp16` result registers
+* `0x3000_0000` — UART transmitter (`ane_uart_tx.sv`)
+
+---
+
+## Quick Start
+
+### 1. Python Setup & M2 Silicon Replay Tests
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest oracle/
+```
+
+### 2. RTL Simulation (Verilator + cocotb)
+```bash
+make -C sim lint
+make -C sim test
+```
+
+### 3. Tang Nano 20K FPGA Demo & Hardware Verification
+With a Tang Nano 20K plugged in over USB:
+```bash
+# Build (open-source sv2v + Yosys + nextpnr + gowin_pack) and flash SRAM
+make -C fpga flash
+
+# ~15s live terminal comparison: FPGA vs M2 Neural Engine vs CPU
+.venv/bin/python fpga/demo.py
+
+# Run a 2-layer CoreML neural net on both the M2 ANE and the FPGA
+.venv/bin/python fpga/coreml_check.py
+
+# Full bit-exact suite (replays all silicon/vectors/ + random + live M2 graphs)
+.venv/bin/python fpga/verify.py
+```
+
+---
+
+## Repository Layout
+
+* `rtl/core/` — 5-stage M2-matched MAC + epilogue SystemVerilog modules
+* `rtl/soc/` & `firmware/` — 4-tile `PicoRV32` RISC-V SoC and boot firmware
+* `fpga/` — Tang Nano 20K wrappers, constraints, live demo (`demo.py`), CoreML runner (`coreml_check.py`), and board verifier (`verify.py`)
+* `oracle/` — Bit-exact Python reference models (`m2_mac.py`, `m2_epilogue.py`) and test suites
+* `silicon/` — M2 Neural Engine probing scripts and ~221k measured hardware vectors (`silicon/vectors/`)
+* `sim/` — Verilator + cocotb testbenches for every module and top-level wrapper
+* `docs/numerics.md` — Full breakdown of measured M2 rules vs. earlier M1 paper assumptions

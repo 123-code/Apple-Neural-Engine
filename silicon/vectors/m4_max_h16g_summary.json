@@ -1,0 +1,451 @@
+{
+  "chip": "Apple M4 Max",
+  "ane_arch": "h16g",
+  "ane_cores": 16,
+  "macos": "27.2.1",
+  "aneforge": "0.5.0",
+  "repeats": 5,
+  "quick": false,
+  "categories": {
+    "m2_probes": {
+      "outputs": 54,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 54,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 54,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "m2_products": {
+      "outputs": 196608,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 196608,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 196608,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "step2_matmul": {
+      "outputs": 12805,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 12805,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 12805,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "step2_conv": {
+      "outputs": 11776,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 11776,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 11776,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "epi_bias": {
+      "outputs": 9216,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 9216,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 9216,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "epi_scale": {
+      "outputs": 320,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 320,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 320,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "open_questions": {
+      "outputs": 40,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 40,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 40,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_relu_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_relu_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_sigmoid_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_sigmoid_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_tanh_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_tanh_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_exp_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_exp_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_gelu_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_gelu_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_silu_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_silu_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_softplus_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 63744,
+        "mismatches": 1792,
+        "finite_mismatches": 1792,
+        "special_mismatches": 0,
+        "max_ulp": 1
+      },
+      "vs_oracle": {
+        "exact": 63744,
+        "mismatches": 1792,
+        "finite_mismatches": 1792,
+        "special_mismatches": 0,
+        "max_ulp": 1
+      }
+    },
+    "act_softplus_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 63744,
+        "mismatches": 1792,
+        "finite_mismatches": 1792,
+        "special_mismatches": 0,
+        "max_ulp": 1
+      },
+      "vs_oracle": {
+        "exact": 63744,
+        "mismatches": 1792,
+        "finite_mismatches": 1792,
+        "special_mismatches": 0,
+        "max_ulp": 1
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    },
+    "act_erf_standalone": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      }
+    },
+    "act_erf_fused": {
+      "outputs": 65536,
+      "deterministic": true,
+      "vs_m2": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "vs_oracle": {
+        "exact": 65536,
+        "mismatches": 0,
+        "finite_mismatches": 0,
+        "special_mismatches": 0,
+        "max_ulp": 0
+      },
+      "fused_vs_host_standalone_mac_mismatches": 0
+    }
+  },
+  "totals": {
+    "outputs": 1279395,
+    "deterministic": true,
+    "vs_m2": {
+      "exact": 1275811,
+      "mismatches": 3584,
+      "finite_mismatches": 3584,
+      "special_mismatches": 0,
+      "max_ulp": 1
+    },
+    "vs_oracle": {
+      "exact": 1275811,
+      "mismatches": 3584,
+      "finite_mismatches": 3584,
+      "special_mismatches": 0,
+      "max_ulp": 1
+    }
+  }
+}

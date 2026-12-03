@@ -29,7 +29,25 @@ NaN: acts as ±Inf **with its own sign** (the paper's M1 rule "NaN -> +Inf" is w
 | ReLU | On the fp16 output. |
 | Activations | Fused after a matmul == the standalone op's table, for all 65,536 inputs (relu, sigmoid, tanh, exp, gelu, silu, softplus, erf). Tables are measured (`silicon/vectors/act_*.npz`), not yet modelled. gelu(0) = -0.000754 (paper M1: -0.000543); sigmoid flat below -9.93; exp -> Inf above 11.09. |
 
-Also measured: bias + scale = bias in accumulator, convert, then scale; overflow followed by an opposite-sign Inf gives +0. Not measured yet: a closed-form model of the activation tables (tried and rejected: uniform 33-knot PWL, ~40 ulp; tanh-based sigmoid; bit-segmented tables fit tanh to ~0.75 ulp only). Reproduce with `.venv/bin/python silicon/probe_m2.py`, `probe_m2_step2.py`, `probe_m2_denorm.py`, `probe_m2_epilogue.py`, `probe_m2_epilogue2.py` (needs `pip install aneforge` in `.venv`).
+Also measured: bias + scale = bias in accumulator, convert, then scale; overflow followed by an opposite-sign Inf gives +0. Not measured yet: a closed-form model of the activation tables (tried and rejected: uniform 33-knot PWL, ~40 ulp; tanh-based sigmoid; bit-segmented tables fit tanh to ~0.75 ulp only). Reproduce with `.venv/bin/python silicon/probe_m2.py`, `probe_m2_step2.py`, `probe_m2_denorm.py`, `probe_m2_epilogue.py`, `probe_m2_epilogue2.py` (needs `pip install aneforge` in `.venv`), or compare another chip non-destructively against these vectors with `.venv/bin/python silicon/verify_chip.py`.
+
+### Cross-Chip Verification: Apple M4 Max (`h16g`) vs. M2 (`h14g`)
+
+Replaying all **1,279,395** stored vectors (`silicon/vectors/`) on an **Apple M4 Max (`h16g`, 16 ANE cores, macOS 27.2.1, `aneforge 0.5.0`, `opt=0`)** via `silicon/verify_chip.py` shows that the M2 fixed-point accumulator and epilogue model holds bit-for-bit on M4 Max, with a single `+1 ULP` difference in the `softplus` activation table (`silicon/vectors/m4_max_h16g_summary.json`):
+
+| Category | Outputs | M4 Max vs. M2 (`uint16`) | M4 Max vs. Oracle | Max ULP | Det |
+| :--- | ---: | ---: | ---: | ---: | :---: |
+| MAC probes (`m2_probes.json`) | 54 | 54 / 54 | 54 / 54 | 0 | Y |
+| `K=1` products (`k1`, `small_w`, `denorm`) | 196,608 | 196,608 / 196,608 | 196,608 / 196,608 | 0 | Y |
+| Matmuls (`K=2..16384`) + `step2_order` | 12,805 | 12,805 / 12,805 | 12,805 / 12,805 | 0 | Y |
+| Convolutions (`1x1`, `3x3 s1/s2`, `depthwise`) | 11,776 | 11,776 / 11,776 | 11,776 / 11,776 | 0 | Y |
+| Epilogue (`epi_bias*`, `epi_scale*`, `open_questions`) | 9,576 | 9,576 / 9,576 | 9,576 / 9,576 | 0 | Y |
+| 7 activation LUTs (`relu`, `sigmoid`, `tanh`, `exp`, `gelu`, `silu`, `erf`; standalone & fused) | 917,504 | 917,504 / 917,504 | 917,504 / 917,504 | 0 | Y |
+| `softplus` LUT (standalone & fused) | 131,072 | 127,488 / 131,072 (3,584 diff) | 127,488 / 131,072 | 1 | Y |
+| **Total** | **1,279,395** | **1,275,811 / 1,279,395** | **1,275,811 / 1,279,395** | **1** | **Y** |
+
+- **MAC, epilogue & 7 activations (`1,148,323` outputs):** **0 mismatches** across `K=2..16384`, denormals, NaNs, sticky `32,768` overflow, ties-away-from-zero rounding, biases/scales, and all 65,536 inputs of `relu`, `sigmoid`, `tanh`, `exp`, `gelu`, `silu`, and `erf`.
+- **`softplus` (`h14g` vs `h16g`):** M4 Max differs from M2 by `+1 ULP` (`m4_bits == x_bits + 1`, vs `m2_bits == x_bits`) across the contiguous interval `0x4900` (`10.0`) .. `0x4FFF` (`31.984375`) (`1,792` inputs × `{standalone, fused}` = `3,584` outputs), snapping back to `x` at `0x5000` (`32.0`). Fused `softplus` still matches standalone `softplus[mac]` on 65,536 / 65,536 inputs.
 
 ## The paper's M1 model (`oracle/ane_numerics.py`, implemented by the RTL)
 

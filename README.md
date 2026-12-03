@@ -21,6 +21,8 @@ Turns out the M2 accumulator isn't floating-point at all:
 
 Because standard CPUs round differently (IEEE ties-to-even and floating-point accumulation), ordinary `fp16` or `float32` CPU math doesn't match the chip on every input—our Python model (`oracle/m2_mac.py`) and FPGA RTL match **100%** across all ~221k recorded M2 outputs (`silicon/vectors/`).
 
+Replaying every stored M2 vector across Apple **M4 Max (`h16g`, 16 ANE cores)** with `silicon/verify_chip.py` confirms **0 / 230,779** bit mismatches across all MAC, matmul (`K=2..16384`), convolution, bias, and scale probes and **0 / 917,504** mismatches across 7 of 8 activation LUTs, with only a `+1 ULP` shift in `softplus` over `[10.0, 32.0)` (`3,584 / 131,072` outputs; see [`docs/numerics.md`](docs/numerics.md)).
+
 ---
 
 ## How the RTL Engine Works (`rtl/core/`)
@@ -85,6 +87,6 @@ make -C fpga flash
 * `rtl/soc/` & `firmware/` — 4-tile `PicoRV32` RISC-V SoC and boot firmware
 * `fpga/` — Tang Nano 20K wrappers, constraints, live demo (`demo.py`), CoreML runner (`coreml_check.py`), and board verifier (`verify.py`)
 * `oracle/` — Bit-exact Python reference models (`m2_mac.py`, `m2_epilogue.py`) and test suites
-* `silicon/` — M2 Neural Engine probing scripts and ~221k measured hardware vectors (`silicon/vectors/`)
+* `silicon/` — M2 Neural Engine probing scripts, ~221k measured hardware vectors (`silicon/vectors/`), and cross-chip verifier (`verify_chip.py`)
 * `sim/` — Verilator + cocotb testbenches for every module and top-level wrapper
-* `docs/numerics.md` — Full breakdown of measured M2 rules vs. earlier M1 paper assumptions
+* `docs/numerics.md` — Full breakdown of measured M2 & M4 Max (`h16g`) rules vs. earlier M1 paper assumptions
